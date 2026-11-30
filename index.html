@@ -1378,6 +1378,20 @@ try{
     baseBreakdown[tamAdd]=(baseBreakdown[tamAdd]||0)+addCant;
     alzasPorTamanoActual=baseBreakdown;
   }
+  // Cosecha: las alzas cosechadas salen de las alzas con miel del colmenar (sin descontar dos veces si ya se bajó a mano)
+  if(tareasSel.has('cosecha')&&!editandoId){
+    var cosN=nv('coA');
+    if(cosN>0){
+      var cosTam=document.getElementById('coATamano').value||'Alza std';
+      var prevTot=Object.keys(alzasPorTamanoPrev).reduce(function(t,k){return t+(alzasPorTamanoPrev[k]||0);},0)+(tareasSel.has('agregar-alzas')?nv('alzAdd'):0);
+      var rem=cosN-Math.max(0,prevTot-totalAlzasConMiel());
+      if(rem>0){
+        var take=Math.min(alzasPorTamanoActual[cosTam]||0,rem);
+        if(take>0||alzasPorTamanoActual[cosTam]!==undefined){alzasPorTamanoActual[cosTam]=(alzasPorTamanoActual[cosTam]||0)-take;rem-=take;}
+        Object.keys(alzasPorTamanoActual).forEach(function(k){if(rem>0){var t2=Math.min(alzasPorTamanoActual[k]||0,rem);alzasPorTamanoActual[k]=(alzasPorTamanoActual[k]||0)-t2;rem-=t2;}});
+      }
+    }
+  }
   var alzActual=totalAlzasConMiel();
   var coAlzas=tareasSel.has('cosecha')?nv('coA'):0,coKgAlza=tareasSel.has('cosecha')?nfv('coKgAlza'):0,coPeso=Math.round(coAlzas*coKgAlza*10)/10;
 
@@ -1935,12 +1949,62 @@ function calcSeasonData(anio){
       }
     }
   });
-  regEnTemp.forEach(function(r){var d=data[r.colId];if(!d)return;d.hasData=true;d.mLA+=r.mLA||0;d.mZ+=r.mZ||0;d.mH+=r.mH||0;d.mPi+=r.mPi||0;d.mNS+=r.mNS||0;d.mTot+=(r.mLA||0)+(r.mZ||0)+(r.mH||0)+(r.mPi||0)+(r.mNS||0);var nucDead=(r.mNucLA||0)+(r.mNucZ||0)+(r.mNucH||0)+(r.mNucPi||0)+(r.mNucNS||0)||(r.mNucleos||0);d.mNucleos+=nucDead;d.mNucLA+=r.mNucLA||0;d.mNucZ+=r.mNucZ||0;d.mNucH+=r.mNucH||0;d.mNucPi+=r.mNucPi||0;d.mNucNS+=r.mNucNS||0;d.litrosTotal+=r.aLt||0;if(r.aLt){var tipoR=r.tipoAlimento||'Jarabe de maíz';d.alimPorTipo=d.alimPorTipo||{};d.alimPorTipo[tipoR]=(d.alimPorTipo[tipoR]||0)+r.aLt;}var ck=(r.coAlzas&&r.coKgAlza)?Math.round(r.coAlzas*r.coKgAlza*10)/10:(r.coPeso||0);d.cosecha+=ck;if(r.curas){if(r.curas.primavera)d.cP=true;if(r.curas.verano)d.cV=true;if(r.curas.otono)d.cO=true;}var fzTot=(r.fuerzaDebil||0)+(r.fuerzaMedia||0)+(r.fuerzaFuerte||0);if(fzTot>0){d.fzDebilW+=r.fuerzaDebil||0;d.fzMediaW+=r.fuerzaMedia||0;d.fzFuerteW+=r.fuerzaFuerte||0;d.fzMuestras+=1;}});
+  regEnTemp.forEach(function(r){var d=data[r.colId];if(!d)return;d.hasData=true;d.mLA+=r.mLA||0;d.mZ+=r.mZ||0;d.mH+=r.mH||0;d.mPi+=r.mPi||0;d.mNS+=r.mNS||0;d.mTot+=(r.mLA||0)+(r.mZ||0)+(r.mH||0)+(r.mPi||0)+(r.mNS||0);var nucDead=(r.mNucLA||0)+(r.mNucZ||0)+(r.mNucH||0)+(r.mNucPi||0)+(r.mNucNS||0)||(r.mNucleos||0);d.mNucleos+=nucDead;d.mNucLA+=r.mNucLA||0;d.mNucZ+=r.mNucZ||0;d.mNucH+=r.mNucH||0;d.mNucPi+=r.mNucPi||0;d.mNucNS+=r.mNucNS||0;d.litrosTotal+=r.aLt||0;if(r.aLt){var tipoR=r.tipoAlimento||'Jarabe de maíz';d.alimPorTipo=d.alimPorTipo||{};d.alimPorTipo[tipoR]=(d.alimPorTipo[tipoR]||0)+r.aLt;}var ck=(r.coAlzas&&r.coKgAlza)?Math.round(r.coAlzas*r.coKgAlza*10)/10:(r.coPeso||0);d.cosecha+=ck;var cosCol=r.camConAbejas||0;if(ck>0&&cosCol>0)d.kgColm=(d.kgColm||0)+ck/cosCol;if(r.curas){if(r.curas.primavera)d.cP=true;if(r.curas.verano)d.cV=true;if(r.curas.otono)d.cO=true;}var fzTot=(r.fuerzaDebil||0)+(r.fuerzaMedia||0)+(r.fuerzaFuerte||0);if(fzTot>0){d.fzDebilW+=r.fuerzaDebil||0;d.fzMediaW+=r.fuerzaMedia||0;d.fzFuerteW+=r.fuerzaFuerte||0;d.fzMuestras+=1;}});
   var allRegs=regAntes.concat(regEnTemp);allRegs.forEach(function(r){var d=data[r.colId];if(!d)return;if(!d.ultima||r.fecha>d.ultima||(r.fecha===d.ultima&&(r.id||'')>(d._lastId||''))){d.ultima=r.fecha;d.proxima=r.proximaVisita;d.camConAbejas=r.camConAbejas||0;d.camSinAbejas=r.camSinAbejas||0;d.nucleos=r.nucleosConteo||0;d.alzas=r.alzas||0;d.alzasSinAbejas=r.alzasSinAbejas||0;d._lastId=r.id||'';}});
   colmenares.forEach(function(c){var d=data[c.id];var ultEnTemp=regEnTemp.filter(function(r){return parseInt(r.colId)===parseInt(c.id);}).sort(function(a,b){var fc=b.fecha.localeCompare(a.fecha);return fc!==0?fc:(b.id||'').localeCompare(a.id||'');})[0];if(ultEnTemp){d.finCam=ultEnTemp.camConAbejas||0;d.finNuc=ultEnTemp.nucleosConteo||0;}else{d.finCam=d.iniCam;d.finNuc=d.iniNuc;}});
   return data;
 }
 
+
+var colmCtx=null,colmFiltros={},colmPopVals=[],colmPopKey='';
+function colmKgCol(r){return Math.round((r.kgColm||0)*10)/10;}
+function colmNum(n){return n?String(n):'—';}
+function colmCols(){return[
+ {k:'nom',l:'Colmenar',al:'left',val:function(r){return[r.nombre];}},
+ {k:'tot',l:'Total',val:function(r){return[colmNum((r.camConAbejas||0)+(r.nucleos||0))];},sum:function(r){return(r.camConAbejas||0)+(r.nucleos||0);}},
+ {k:'cam',l:'🐝 Cám.',val:function(r){return[colmNum(r.camConAbejas)];},sum:function(r){return r.camConAbejas||0;}},
+ {k:'nuc',l:'Núcl.',val:function(r){return[colmNum(r.nucleos)];},sum:function(r){return r.nucleos||0;}},
+ {k:'vac',l:'□ Vac.',val:function(r){return[colmNum(r.camSinAbejas)];},sum:function(r){return r.camSinAbejas||0;}},
+ {k:'alz',l:'Alzas🍯',val:function(r){return[colmNum(r.alzas)];},sum:function(r){return r.alzas||0;}},
+ {k:'alv',l:'Alzas□',val:function(r){return[colmNum(r.alzasSinAbejas)];},sum:function(r){return r.alzasSinAbejas||0;}},
+ {k:'kg',l:'Kg miel',val:function(r){return[colmNum(Math.round((r.cosecha||0)*10)/10)];}},
+ {k:'kgc',l:'Kg/colm.',val:function(r){return[colmNum(colmKgCol(r))];}},
+ {k:'prox',l:'Próxima',val:function(r){return[!r.proxima?'Sin planificar':r.dp<0?'Vencida':r.dp<=5?'En 5 días o menos':'En fecha'];}},
+ {k:'trat',l:'Trat.',val:function(r){return colmCtx.curaVals(r);}}
+];}
+function colmFilas(){var cols=colmCols();return colmCtx.rows.filter(function(r){return cols.every(function(c){var f=colmFiltros[c.k];if(!f)return true;return c.val(r).some(function(v){return f.indexOf(v)>=0;});});});}
+function renderColmTabla(){
+  if(!colmCtx)return;var cols=colmCols(),all=colmCtx.rows,rows=colmFilas();
+  var th='padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase;cursor:pointer;white-space:nowrap;';
+  var nAct=Object.keys(colmFiltros).length;
+  var head=cols.map(function(c){var act=!!colmFiltros[c.k];return'<th onclick="abrirFiltroColm(\''+c.k+'\',this)" style="text-align:'+(c.al||'center')+';'+th+(c.al==='left'?'padding:8px 10px;':'')+(act?'background:#F5C518;':'')+'">'+c.l+' <span style="font-size:9px">'+(act?'▼●':'▾')+'</span></th>';}).join('');
+  var body=rows.map(function(r,i){return'<tr style="border-bottom:1px solid var(--sua);background:'+(i%2===0?'#fff':'#fafaf5')+'"><td style="padding:9px 10px;font-weight:700">'+r.nombre+'<div style="font-size:11px;font-weight:400;color:#aaa;margin-top:1px">'+fmtF(r.ultima)+'</div></td><td style="text-align:center;padding:9px 6px;font-weight:700;font-size:15px;color:var(--na)">'+(((r.camConAbejas||0)+(r.nucleos||0))||'—')+'</td><td style="text-align:center;padding:9px 6px;font-weight:700;font-size:15px">'+(r.camConAbejas||'—')+'</td><td style="text-align:center;padding:9px 6px;font-weight:700;font-size:15px">'+(r.nucleos||'—')+'</td><td style="text-align:center;padding:9px 6px;color:#888">'+(r.camSinAbejas||'—')+'</td><td style="text-align:center;padding:9px 6px;color:#888">'+(r.alzas||'—')+'</td><td style="text-align:center;padding:9px 6px;color:#888">'+(r.alzasSinAbejas||'—')+'</td><td style="text-align:center;padding:9px 6px;color:#888">'+colmNum(Math.round((r.cosecha||0)*10)/10)+'</td><td style="text-align:center;padding:9px 6px;font-weight:700;color:#b8860b">'+colmNum(colmKgCol(r))+'</td><td style="text-align:center;padding:9px 6px">'+colmCtx.visitaBadge(r)+'<div style="font-size:11px;color:#aaa;margin-top:2px">'+fmtF(r.proxima)+'</div></td><td style="text-align:center;padding:9px 6px">'+colmCtx.curaBadge(r)+'</td></tr>';}).join('')||'<tr><td colspan="11" style="text-align:center;padding:16px;color:#888">Ningún colmenar coincide con los filtros</td></tr>';
+  function totRow(arr,label,bg){var t='<tr style="background:'+bg+';font-weight:700;border-top:2px solid var(--aml)"><td style="padding:9px 10px">'+label+'</td>';cols.slice(1,7).forEach(function(c){t+='<td style="text-align:center;padding:9px 6px">'+arr.reduce(function(a,r){return a+c.sum(r);},0)+'</td>';});var kg=arr.reduce(function(a,r){return a+(r.cosecha||0);},0),dn=arr.reduce(function(a,r){return a+((r.kgColm||0)>0?(r.cosecha||0)/r.kgColm:0);},0);t+='<td style="text-align:center;padding:9px 6px">'+(Math.round(kg*10)/10)+'</td><td style="text-align:center;padding:9px 6px;color:#b8860b">'+(dn>0?Math.round(kg/dn*10)/10:0)+'</td>';return t+'<td colspan="2"></td></tr>';}
+  var foot=(nAct?totRow(rows,'Filtrados ('+rows.length+' de '+all.length+')','#FFF6C7'):'')+totRow(all,'Total general ('+all.length+')','#f1efe6');
+  var clr=nAct?'<div style="margin-bottom:6px"><button class="btn-sm" onclick="limpiarFiltrosColm()">✕ Quitar filtros ('+nAct+')</button></div>':'';
+  document.getElementById('colm-cards-grid').innerHTML=clr+'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:var(--sua);border-bottom:2px solid var(--aml)">'+head+'</tr></thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table></div>';
+}
+function cerrarFiltroColm(){var p=document.getElementById('colm-filtro-pop');if(p)p.remove();}
+function limpiarFiltrosColm(){colmFiltros={};cerrarFiltroColm();renderColmTabla();}
+function abrirFiltroColm(k,th){
+  var abierto=document.getElementById('colm-filtro-pop');var misma=abierto&&colmPopKey===k;cerrarFiltroColm();if(misma)return;
+  var c=colmCols().filter(function(x){return x.k===k;})[0];if(!c||!colmCtx)return;
+  var vals=[];colmCtx.rows.forEach(function(r){c.val(r).forEach(function(v){if(vals.indexOf(v)<0)vals.push(v);});});
+  vals.sort(function(a,b){var na=parseFloat(a),nb=parseFloat(b);if(!isNaN(na)&&!isNaN(nb))return na-nb;if(a==='—')return 1;if(b==='—')return -1;return String(a).localeCompare(String(b),'es');});
+  colmPopVals=vals;colmPopKey=k;var f=colmFiltros[k];
+  var pop=document.createElement('div');pop.id='colm-filtro-pop';
+  var rect=th.getBoundingClientRect();
+  pop.style.cssText='position:fixed;z-index:9999;background:#fff;border:1.5px solid #E6B800;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.2);padding:8px;min-width:190px;max-width:260px;max-height:55vh;overflow-y:auto;font-size:13px;top:'+Math.min(rect.bottom+4,window.innerHeight-120)+'px;left:'+Math.max(6,Math.min(rect.left,window.innerWidth-270))+'px';
+  pop.innerHTML='<div style="display:flex;gap:6px;margin-bottom:6px"><button class="btn-sm" onclick="colmFiltroTodos(true)">Todos</button><button class="btn-sm" onclick="colmFiltroTodos(false)">Ninguno</button><button class="btn-sm" onclick="cerrarFiltroColm()" style="margin-left:auto">✕</button></div>'+vals.map(function(v,i){var ch=!f||f.indexOf(v)>=0;return'<label style="display:flex;align-items:center;gap:8px;padding:6px 4px;cursor:pointer"><input type="checkbox" '+(ch?'checked ':'')+'onchange="colmFiltroTog()" data-i="'+i+'" style="width:18px;height:18px"> <span>'+String(v).replace(/</g,'&lt;')+'</span></label>';}).join('');
+  document.body.appendChild(pop);
+}
+function colmFiltroTodos(v){document.querySelectorAll('#colm-filtro-pop input[type=checkbox]').forEach(function(i){i.checked=v;});colmFiltroTog();}
+function colmFiltroTog(){
+  var sel=[];document.querySelectorAll('#colm-filtro-pop input[type=checkbox]').forEach(function(i){if(i.checked)sel.push(colmPopVals[parseInt(i.getAttribute('data-i'))]);});
+  if(sel.length===colmPopVals.length)delete colmFiltros[colmPopKey];else colmFiltros[colmPopKey]=sel;
+  renderColmTabla();
+}
+document.addEventListener('mousedown',function(e){var p=document.getElementById('colm-filtro-pop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('th')))cerrarFiltroColm();});
 function renderResumen(){
   buildTemporadaSelect();var anio=parseInt(document.getElementById('sel-temporada').value);var sr=getSeasonRange(anio),h=hoy(),temp=periodoCura(h),data=calcSeasonData(anio);
   document.getElementById('temporada-badge').textContent=sr.start.split('-')[2]+'/'+sr.start.split('-')[1]+'/'+sr.start.split('-')[0].slice(2)+' — '+sr.end.split('-')[2]+'/'+sr.end.split('-')[1]+'/'+sr.end.split('-')[0].slice(2);
@@ -1953,7 +2017,8 @@ function renderResumen(){
   var sorted=activeRows.sort(function(a,b){return(a.dp===null?9999:a.dp)-(b.dp===null?9999:b.dp);});
   function visitaBadge(r){if(!r.proxima)return'<span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:#fee2e2;color:#7c1a1a">Sin planif.</span>';if(r.dp<0)return'<span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:#fee2e2;color:#7c1a1a">'+Math.abs(r.dp)+'d vencida</span>';if(r.dp<=5)return'<span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:#fff3cd;color:#7d5a00">en '+r.dp+'d</span>';return'<span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:#d4edda;color:#1a5c2a">en '+r.dp+'d</span>';}
   function curaBadge(r){var done=[],pend=[];if(r.cP)done.push('Prim.');else if(temp.primavera)pend.push('Prim.');if(r.cV)done.push('Ver.');else if(temp.verano)pend.push('Ver.');if(r.cO)done.push('Oto.');else if(temp.otono)pend.push('Oto.');var parts=[];if(done.length)parts.push('<span style="font-size:11px;color:#1a5c2a;font-weight:600">✓ '+done.join(' ')+'</span>');if(pend.length)parts.push('<span style="font-size:11px;color:#c0392b;font-weight:700">⚠ '+pend.join(' ')+'</span>');return parts.length?parts.join('<br>'):'<span style="font-size:11px;color:#aaa">—</span>';}
-  document.getElementById('colm-cards-grid').innerHTML='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:var(--sua);border-bottom:2px solid var(--aml)"><th style="text-align:left;padding:8px 10px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">Colmenar</th><th style="text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">Total</th><th style="text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">🐝 Cám.</th><th style="text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">Núcl.</th><th style="text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">□ Vac.</th><th style="text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">Alzas🍯</th><th style="text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">Alzas□</th><th style="text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">Próxima</th><th style="text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--txt);text-transform:uppercase">Trat.</th></tr></thead><tbody>'+sorted.map(function(r,i){return'<tr style="border-bottom:1px solid var(--sua);background:'+(i%2===0?'#fff':'#fafaf5')+'"><td style="padding:9px 10px;font-weight:700">'+r.nombre+'<div style="font-size:11px;font-weight:400;color:#aaa;margin-top:1px">'+fmtF(r.ultima)+'</div></td><td style="text-align:center;padding:9px 6px;font-weight:700;font-size:15px;color:var(--na)">'+(((r.camConAbejas||0)+(r.nucleos||0))||'—')+'</td><td style="text-align:center;padding:9px 6px;font-weight:700;font-size:15px">'+(r.camConAbejas||'—')+'</td><td style="text-align:center;padding:9px 6px;font-weight:700;font-size:15px">'+(r.nucleos||'—')+'</td><td style="text-align:center;padding:9px 6px;color:#888">'+(r.camSinAbejas||'—')+'</td><td style="text-align:center;padding:9px 6px;color:#888">'+(r.alzas||'—')+'</td><td style="text-align:center;padding:9px 6px;color:#888">'+(r.alzasSinAbejas||'—')+'</td><td style="text-align:center;padding:9px 6px">'+visitaBadge(r)+'<div style="font-size:11px;color:#aaa;margin-top:2px">'+fmtF(r.proxima)+'</div></td><td style="text-align:center;padding:9px 6px">'+curaBadge(r)+'</td></tr>';}).join('')+'</tbody></table></div>';
+  function curaVals(r){var v=[];if(r.cP)v.push('Prim. ✓');else if(temp.primavera)v.push('Prim. pendiente');if(r.cV)v.push('Ver. ✓');else if(temp.verano)v.push('Ver. pendiente');if(r.cO)v.push('Oto. ✓');else if(temp.otono)v.push('Oto. pendiente');return v.length?v:['—'];}
+  colmCtx={rows:sorted,visitaBadge:visitaBadge,curaBadge:curaBadge,curaVals:curaVals};renderColmTabla();
   var totIniCam=0,totFinCam=0,totMLA=0,totMZ=0,totMH=0,totMPi=0,totMNS=0,totMuert=0,totIniNuc=0,totFinNuc=0,totMuertNuc=0,totNucLA=0,totNucZ=0,totNucH=0,totNucPi=0,totNucNS=0,totLitros=0,totCosecha=0;
   var seasRows=allRows.filter(function(r){return r.hasData;});seasRows.forEach(function(r){if(r.iniEsPreTemporada){totIniCam+=r.iniCam||0;totIniNuc+=r.iniNuc||0;}totFinCam+=r.finCam||0;totMLA+=r.mLA||0;totMZ+=r.mZ||0;totMH+=r.mH||0;totMPi+=r.mPi||0;totMNS+=r.mNS||0;totMuert+=r.mTot||0;totFinNuc+=r.finNuc||0;totMuertNuc+=r.mNucleos||0;totNucLA+=r.mNucLA||0;totNucZ+=r.mNucZ||0;totNucH+=r.mNucH||0;totNucPi+=r.mNucPi||0;totNucNS+=r.mNucNS||0;totLitros+=r.litrosTotal||0;totCosecha+=r.cosecha||0;});
   var pctMort=pct(totMuert,totIniCam);
@@ -2364,7 +2429,7 @@ var rankingMetrica=null;
 var RANKING_METRICAS=[
   {id:'cosecha',  label:'Cosecha kg/colmena', shortLabel:'Cosecha', desc:'kg miel por colmena al final de la temporada', mejor:'mayor',
    tieneDatos:function(r){return(r.cosecha||0)>0;},
-   val:function(r){return r.finCam>0?Math.round(r.cosecha/r.finCam*10)/10:0;},
+   val:function(r){return Math.round((r.kgColm||0)*10)/10;},
    fmt:function(v){return v+' kg';}},
   {id:'mortCam',  label:'Mortandad cámaras %', shortLabel:'Mort. cám.', desc:'porcentaje de cámaras muertas sobre el inicio', mejor:'menor',
    tieneDatos:function(r){return(r.iniCam||0)>0;},
