@@ -741,13 +741,19 @@ function reconectar(){
 }
 var syncN=0,lastSyncSig='',fbFallas=0,syncEnCurso=false,syncEnCursoDesde=0;
 function fbList(col){
-  var out=[];
+  var out=[],reint=false;
   function page(tok){
     var u=FB_BASE+'/'+fbPath(col)+'?key='+FB_KEY+'&pageSize=300'+(tok?'&pageToken='+encodeURIComponent(tok):'');
-    return fetchConTimeout(u,{headers:fbHeaders()},20000).then(function(r){
+    return getTokenPromise().then(function(){return fetchConTimeout(u,{headers:fbHeaders()},20000);}).then(function(r){
       if(!r){fbFallas++;console.warn('fbList timeout:',col);return out;}
       return r.json().then(function(d){
-        if(d.error){console.warn('fbList error:',col,JSON.stringify(d.error));return out;}
+        if(d.error){
+          console.warn('fbList error:',col,JSON.stringify(d.error));
+          var st=d.error.status||'',cd=d.error.code||0;
+          if(cd===401||st==='UNAUTHENTICATED'){if(!tok&&!reint){reint=true;return refreshToken().then(function(){return page(tok);});}fbFallas++;return out;}
+          if(cd>=500||st==='UNAVAILABLE'||st==='DEADLINE_EXCEEDED'||st==='RESOURCE_EXHAUSTED'){fbFallas++;}
+          return out;
+        }
         (d.documents||[]).forEach(function(x){out.push(docToObj(x));});
         if(d.nextPageToken)return page(d.nextPageToken);
         return out;
@@ -1002,9 +1008,9 @@ function syncAll(){
   var esLegacy=authUser&&authUser.email&&authUser.email.indexOf('apiariolareinasas')>=0;
   if(bannerMig&&authUser){bannerMig.style.display='none';}
   if(regs.length>0){registros=sortRegs(regs);lsSave('registros',registros);}
-  else{registros=[];lsSave('registros',[]);}
+  else if(!(registros&&registros.length>0)){registros=[];}
   if(cols.length>0&&Date.now()-ultimoEditColm>5000){colmenares=cols.sort(function(a,b){return parseInt(a.id)-parseInt(b.id);});lsSave('colmenares',colmenares);}
-  else if(cols.length===0){colmenares=[];lsSave('colmenares',[]);}
+  else if(cols.length===0&&!(colmenares&&colmenares.length>0)){colmenares=[];}
   if(uAppFinal.length>0){
     usuariosApp=uAppFinal;lsSave('usuariosApp',usuariosApp);renderUsuariosApp();
   }
