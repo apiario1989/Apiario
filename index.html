@@ -643,6 +643,8 @@ textarea{resize:vertical;min-height:60px}
         <button onclick="agregarTamborAVenta()" style="padding:10px 16px;background:var(--am);border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;color:var(--neg);font-family:inherit">+ Agregar</button>
         <button onclick="abrirScannerVenta()" style="padding:10px 14px;background:var(--neg);border:none;border-radius:9px;font-size:18px;cursor:pointer">📷</button>
       </div>
+      <div class="stitle" style="margin:4px 0 6px;font-size:12px">Disponibles en depósito — tocá para agregar</div>
+      <div id="venta-disponibles" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;max-height:210px;overflow-y:auto"></div>
       <div id="venta-tambores-lista"><div class="empty" style="padding:1rem;color:#aaa;font-size:13px">Sin tambores agregados</div></div>
       <div id="venta-resumen" style="display:none;background:linear-gradient(135deg,var(--neg),var(--neg2));border-radius:10px;padding:10px 14px;margin-top:10px;font-size:13px;color:var(--am);font-weight:700"></div>
     </div>
@@ -2487,10 +2489,25 @@ function agregarTamborAVenta(){
   ventaActual.push(t);input.value='';input.focus();
   renderVentaActual();miniToast('Tambor #'+t.numero+' agregado');
 }
+function tamboresDisponiblesVenta(){
+  var vendidosIds=[];ventas.forEach(function(v){(v.tambores||[]).forEach(function(x){vendidosIds.push(x.id);});});
+  return tambores.filter(function(t){return vendidosIds.indexOf(t.id)<0&&!ventaActual.some(function(x){return x.id===t.id;});}).sort(function(a,b){return(parseInt(a.numero)||0)-(parseInt(b.numero)||0);});
+}
+function renderDisponiblesVenta(){
+  var el=document.getElementById('venta-disponibles');if(!el)return;
+  var disp=tamboresDisponiblesVenta();
+  el.innerHTML=disp.length?disp.map(function(t){return'<button onclick="agregarTamborPorId(\''+t.id+'\')" style="padding:8px 12px;border:1.5px solid var(--am);background:var(--aml);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;line-height:1.2">#'+(t.numero||'?')+(t.peso?'<div style="font-size:10px;font-weight:400;color:#666">'+t.peso+' kg</div>':'<div style="font-size:10px;font-weight:400;color:#aaa">sin peso</div>')+'</button>';}).join(''):'<div style="font-size:13px;color:#aaa">No quedan tambores disponibles</div>';
+}
+function agregarTamborPorId(id){
+  var t=tambores.find(function(x){return String(x.id)===String(id);});if(!t)return;
+  if(ventaActual.some(function(x){return x.id===t.id;}))return;
+  ventaActual.push(t);renderVentaActual();
+}
 function quitarTamborDeVenta(id){ventaActual=ventaActual.filter(function(t){return t.id!==id;});renderVentaActual();}
 function renderVentaActual(){
   var el=document.getElementById('venta-tambores-lista');
   if(!el)return;
+  renderDisponiblesVenta();
   if(ventaActual.length===0){el.innerHTML='<div class="empty" style="padding:1rem;color:#aaa;font-size:13px">Sin tambores agregados</div>';document.getElementById('venta-resumen').style.display='none';return;}
   el.innerHTML='<div>'+ventaActual.map(function(t){return'<div class="colm-item"><div style="width:38px;height:38px;border-radius:9px;background:var(--am);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0"><div style="font-size:9px;font-weight:700;color:var(--neg);line-height:1">Tamb.</div><div style="font-size:15px;font-weight:700;color:var(--neg);line-height:1">'+(t.numero||'?')+'</div></div><div class="colm-name"><div style="font-size:14px;font-weight:700">#'+(t.numero||'?')+'</div><div style="font-size:11px;color:#888">'+t.codigo+(t.peso?' · '+t.peso+' kg':'')+'</div></div><button class="btn-sm btn-danger" onclick="quitarTamborDeVenta(\''+t.id+'\')">✕</button></div>';}).join('')+'</div>';
   actualizarResumenVenta();
