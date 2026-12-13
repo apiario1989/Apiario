@@ -2371,6 +2371,7 @@ function guardarTambor(){
   var pesoVal=(document.getElementById('tambor-peso').value||'').trim();
   var peso=pesoVal!==''?parseFloat(pesoVal):null;
   var precinto=(document.getElementById('tambor-precinto').value||'').trim();
+  if(peso===null||isNaN(peso)||peso<=0){miniToast('Ingresá los kg del tambor para poder guardarlo');var pi=document.getElementById('tambor-peso');if(pi)pi.focus();return;}
   if(!op)op=usuarioActual?usuarioActual.nombre:'Sin nombre';
   var t={id:'tamb_'+String(Date.now()),codigo:codigo,numero:numero,fecha:fecha,operario:op,peso:peso,precinto:precinto};
   tambores.unshift(t);
@@ -2378,6 +2379,39 @@ function guardarTambor(){
   lsSave('tambores',tambores);fbSet('tambores',t.id,t);
   cerrarModalTambor();renderTambores();
   miniToast('Tambor #'+numero+' · '+codigo+(peso?' · '+peso+' kg':''));
+}
+function editarTambor(id){
+  var t=tambores.find(function(x){return x.id===id;});if(!t)return;
+  var vendido=ventas.some(function(v){return(v.tambores||[]).some(function(x){return x.id===id;});});
+  var modal=document.createElement('div');modal.id='ed-tamb-modal';modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';
+  var inp='style="width:100%;font-size:15px;padding:10px;border:1.5px solid var(--bor);border-radius:9px;font-family:inherit;box-sizing:border-box"';
+  modal.innerHTML='<div style="background:#fff;border-radius:16px;padding:1.2rem;width:92%;max-width:360px"><div style="font-size:16px;font-weight:700;margin-bottom:10px;text-align:center">✏️ Editar tambor #'+(t.numero||'?')+'</div>'
+   +'<label class="lbl">Peso (kg)</label><input type="number" id="ed-t-peso" step="0.1" min="0" value="'+(t.peso!=null?t.peso:'')+'" '+inp+'>'
+   +'<label class="lbl" style="margin-top:8px;display:block">Nº de tambor</label><input type="text" id="ed-t-num" value="'+(t.numero!=null?t.numero:'')+'" '+inp+'>'
+   +'<label class="lbl" style="margin-top:8px;display:block">Precinto</label><input type="text" id="ed-t-prec" value="'+(t.precinto||'')+'" '+inp+'>'
+   +'<label class="lbl" style="margin-top:8px;display:block">Fecha</label><input type="date" id="ed-t-fecha" value="'+(t.fecha||'')+'" '+inp+'>'
+   +(vendido?'<div style="font-size:12px;color:#92400e;margin-top:8px">Este tambor ya fue vendido: se va a actualizar también el peso y el total de esa venta.</div>':'')
+   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button onclick="document.getElementById(\'ed-tamb-modal\').remove()" style="padding:12px;border:1.5px solid #ccc;border-radius:8px;background:#f5f5f5;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Cancelar</button><button onclick="guardarEdicionTambor(\''+id+'\')" style="padding:12px;border:none;border-radius:8px;background:var(--am);color:var(--neg);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">Guardar</button></div></div>';
+  document.body.appendChild(modal);
+}
+function guardarEdicionTambor(id){
+  var t=tambores.find(function(x){return x.id===id;});if(!t)return;
+  var pv=document.getElementById('ed-t-peso').value;
+  t.peso=parseFloat(pv)||0;
+  if(t.peso<=0){miniToast('Ingresá los kg del tambor');return;}
+  t.numero=document.getElementById('ed-t-num').value.trim()||t.numero;
+  t.precinto=document.getElementById('ed-t-prec').value.trim();
+  t.fecha=document.getElementById('ed-t-fecha').value||t.fecha;
+  lsSave('tambores',tambores);fbSet('tambores',t.id,t);
+  ventas.forEach(function(v){
+    var tocado=false;
+    (v.tambores||[]).forEach(function(x,i){if(x.id===id){v.tambores[i]=Object.assign({},x,{peso:t.peso,numero:t.numero,precinto:t.precinto,fecha:t.fecha});tocado=true;}});
+    if(tocado){v.totalKg=v.tambores.reduce(function(a,x){return a+(x.peso||0);},0);v.totalPesos=Math.round(v.totalKg*(v.precioKg||0)*100)/100;fbSet('ventas',v.id,v);}
+  });
+  lsSave('ventas',ventas);
+  var m=document.getElementById('ed-tamb-modal');if(m)m.remove();
+  renderTambores();if(typeof renderVentas==='function')renderVentas();if(typeof renderDashboard==='function')renderDashboard();
+  miniToast('Tambor actualizado');
 }
 function eliminarTambor(id){
   var t=tambores.find(function(x){return x.id===id;});
@@ -2399,7 +2433,7 @@ function renderTambores(){
   // Lista agrupada por fecha
   var porFecha={};tambores.forEach(function(t){var f=t.fecha||'?';if(!porFecha[f])porFecha[f]=[];porFecha[f].push(t);});
   var fechas=Object.keys(porFecha).sort(function(a,b){return b.localeCompare(a);});
-  el.innerHTML=resumen+fechas.map(function(f){var list=porFecha[f];var kgDia=list.reduce(function(s,t){return s+(t.peso||0);},0);return'<div class="card" style="margin-bottom:.75rem"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid var(--aml)"><div style="font-size:12px;font-weight:700;color:var(--na);text-transform:uppercase">'+fmtF(f)+'</div><div style="font-size:12px;color:#888">'+list.length+' tambor'+(list.length!==1?'es':'')+(kgDia?' · '+Math.round(kgDia*10)/10+' kg':'')+'</div></div>'+list.map(function(t){var pe=puedeEditarRegistro(t);return'<div class="colm-item" style="padding:8px 0"><div style="width:42px;height:42px;border-radius:10px;background:var(--am);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0"><div style="font-size:9px;font-weight:700;color:var(--neg);text-transform:uppercase;line-height:1">Tamb.</div><div style="font-size:16px;font-weight:700;color:var(--neg);line-height:1">'+(t.numero||'?')+'</div></div><div class="colm-name"><div style="font-size:14px;font-weight:700">#'+(t.numero||'?')+' — <span style="font-weight:400;color:#888">'+t.codigo+'</span></div><div style="font-size:11px;color:#aaa">'+(t.operario||'')+(t.precinto?' · Precinto: '+t.precinto:'')+(t.peso?' · '+t.peso+' kg':'')+'</div></div>'+(pe?'<button class="btn-sm btn-danger" onclick="eliminarTambor(\''+t.id+'\')">✕</button>':'<span style="font-size:10px;color:#ccc">🔒</span>')+'</div>';}).join('')+'</div>';}).join('');
+  el.innerHTML=resumen+fechas.map(function(f){var list=porFecha[f];var kgDia=list.reduce(function(s,t){return s+(t.peso||0);},0);return'<div class="card" style="margin-bottom:.75rem"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid var(--aml)"><div style="font-size:12px;font-weight:700;color:var(--na);text-transform:uppercase">'+fmtF(f)+'</div><div style="font-size:12px;color:#888">'+list.length+' tambor'+(list.length!==1?'es':'')+(kgDia?' · '+Math.round(kgDia*10)/10+' kg':'')+'</div></div>'+list.map(function(t){var pe=puedeEditarRegistro(t);return'<div class="colm-item" style="padding:8px 0"><div style="width:42px;height:42px;border-radius:10px;background:var(--am);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0"><div style="font-size:9px;font-weight:700;color:var(--neg);text-transform:uppercase;line-height:1">Tamb.</div><div style="font-size:16px;font-weight:700;color:var(--neg);line-height:1">'+(t.numero||'?')+'</div></div><div class="colm-name"><div style="font-size:14px;font-weight:700">#'+(t.numero||'?')+' — <span style="font-weight:400;color:#888">'+t.codigo+'</span></div><div style="font-size:11px;color:#aaa">'+(t.operario||'')+(t.precinto?' · Precinto: '+t.precinto:'')+(t.peso?' · '+t.peso+' kg':'')+'</div></div>'+(pe?'<button class="btn-sm" onclick="editarTambor(\''+t.id+'\')" style="margin-right:4px">Editar</button><button class="btn-sm btn-danger" onclick="eliminarTambor(\''+t.id+'\')">✕</button>':'<span style="font-size:10px;color:#ccc">🔒</span>')+'</div>';}).join('')+'</div>';}).join('');
 }
 
 function exportarTambores(){
