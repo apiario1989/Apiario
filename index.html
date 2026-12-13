@@ -573,6 +573,7 @@ textarea{resize:vertical;min-height:60px}
 <!-- HISTORIAL -->
 <div id="sec-historial" class="sec">
   <button class="btn-export" onclick="exportarExcel()">⬇ Exportar a Excel (.csv)</button>
+  <button class="btn-export" onclick="auditarTraslados()" style="margin-top:6px">🔍 Revisar traslados (control de colmenas)</button>
   <div class="filtro-row">
     <input type="text" id="filtro-txt" placeholder="Buscar..." oninput="renderHist()">
     <select id="filtro-col" onchange="renderHist()" style="width:180px"><option value="">Todos</option></select>
@@ -1619,6 +1620,27 @@ function abrirEdicion(idStr){
 }
 function cancelarEdicion(){resetForm();}
 
+function efectoEliminar(ids){
+  var cols={};registros.forEach(function(r){if(ids.indexOf(r.id)>=0)cols[parseInt(r.colId)]=r.colNombre||('Colmenar '+r.colId);});
+  var resto=registros.filter(function(r){return ids.indexOf(r.id)<0;});
+  var filas=Object.keys(cols).map(function(cid){
+    cid=parseInt(cid);
+    var a=registros.find(function(r){return parseInt(r.colId)===cid;}),b=resto.find(function(r){return parseInt(r.colId)===cid;});
+    var fa=a?(a.camConAbejas||0):0,fb=b?(b.camConAbejas||0):0;
+    var na=a?(a.nucleosConteo||0):0,nb=b?(b.nucleosConteo||0):0;
+    var cambia=(fa!==fb)||(na!==nb);
+    return '<div style="text-align:left;font-size:12px;padding:5px 8px;margin-top:4px;border-radius:6px;background:'+(cambia?'#FFF3CD':'#f3f3f0')+'"><strong>'+cols[cid]+'</strong>: hoy '+fa+' cám.'+(na?' + '+na+' núcl.':'')+' → quedará <strong>'+fb+' cám.'+(nb?' + '+nb+' núcl.':'')+'</strong>'+(b?' (según la visita del '+fmtF(b.fecha)+')':' (sin registros)')+'</div>';
+  });
+  return '<div style="margin-top:10px;font-size:12px;color:#555;font-weight:700">Control de colmenas tras eliminar:</div>'+filas.join('');
+}
+function auditarTraslados(){
+  var huerf=registros.filter(function(r){return /^(Traslado \(|Cám\.vacías)/.test(r.tarea||'')&&!parDeRegistro(r);});
+  var modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';
+  var cuerpo=huerf.length?huerf.map(function(r){return'<div style="text-align:left;font-size:13px;padding:8px;margin-top:6px;border-radius:8px;background:#FFF3CD"><strong>'+(r.colNombre||'?')+'</strong> — '+(r.tarea||'')+'<br><span style="color:#777">'+fmtF(r.fecha)+' · '+(r.camConAbejas||0)+' cám.'+(r.camSinAbejas?' + '+r.camSinAbejas+' vac.':'')+'</span><br><span style="font-size:12px;color:#92400e">⚠ No tiene su registro pareja (falta la entrada o la salida)</span><div style="margin-top:6px"><button class="btn-sm btn-danger" onclick="document.getElementById(\'aud-modal\').remove();eliminarRegistro(\''+r.id+'\')">Eliminar este</button></div></div>';}).join(''):'<div style="font-size:14px;color:#047857;padding:10px">✅ Todos los traslados tienen su salida y su entrada.</div>';
+  modal.id='aud-modal';
+  modal.innerHTML='<div style="background:#fff;border-radius:16px;padding:1.2rem;width:92%;max-width:400px;max-height:80vh;overflow-y:auto;text-align:center"><div style="font-size:16px;font-weight:700;margin-bottom:4px">🔍 Control de traslados</div><div style="font-size:12px;color:#888">Traslados y movimientos de vacías sin su par: son los que hacen que falten colmenas.</div>'+cuerpo+'<button class="btn-sm" style="margin-top:12px;padding:10px 20px" onclick="document.getElementById(\'aud-modal\').remove()">Cerrar</button></div>';
+  document.body.appendChild(modal);
+}
 function esRegVinculado(r){return /^(Traslado \(|Cám\.vacías|Recibe )/.test(r.tarea||'');}
 function parDeRegistro(r){
   if(!r)return null;
@@ -1635,7 +1657,10 @@ function parDeRegistro(r){
 function eliminarRegistro(idStr){
   var reg=registros.find(function(x){return x.id===idStr;});
   var par=parDeRegistro(reg);
+  var idsEf=[idStr];if(par)idsEf.push(par.id);
+  var efecto=efectoEliminar(idsEf);
   var aviso=par?('También se eliminará el registro vinculado: <strong>'+(par.colNombre||'?')+' — '+(par.tarea||'')+'</strong> ('+fmtF(par.fecha)+').'):'Esta acción no se puede deshacer.';
+  aviso+=efecto;
   var modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';
   modal.innerHTML='<div style="background:#fff;border-radius:16px;padding:1.5rem;width:90%;max-width:360px;border:3px solid #f5c2c7;text-align:center"><div style="font-size:32px;margin-bottom:10px">🗑️</div><div style="font-size:16px;font-weight:700;margin-bottom:8px">¿Eliminar registro?</div><div style="font-size:13px;color:#888;margin-bottom:1.5rem">'+aviso+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button id="btn-cancel-del" style="padding:12px;border:1.5px solid #ccc;border-radius:8px;background:#f5f5f5;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Cancelar</button><button id="btn-confirm-del" style="padding:12px;border:none;border-radius:8px;background:#c0392b;color:#fff;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Eliminar</button></div></div>';
   document.body.appendChild(modal);
