@@ -985,7 +985,7 @@ function sortRegs(arr){return arr.sort(function(a,b){var fc=(b.fecha||'').locale
 function syncAll(){
   if(syncEnCurso&&Date.now()-syncEnCursoDesde<60000)return Promise.resolve();
   if(fbPendientes>0||(document.hidden&&syncN>0))return Promise.resolve();
-  var syncFull=(syncN%6===0);syncN++;
+  var syncFull=(syncN>0&&(syncN===1||syncN%6===0));if(syncN===0)setTimeout(syncAll,2500);syncN++;
   syncEnCurso=true;syncEnCursoDesde=Date.now();fbFallas=0;
   setSyncBadge('wait');
   var tout=setTimeout(function(){setSyncBadge('local');},25000);
