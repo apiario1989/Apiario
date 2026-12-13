@@ -646,6 +646,7 @@ textarea{resize:vertical;min-height:60px}
       <div class="stitle" style="margin:4px 0 6px;font-size:12px">Disponibles en depósito — tocá para agregar</div>
       <div id="venta-disponibles" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;max-height:210px;overflow-y:auto"></div>
       <div id="venta-tambores-lista"><div class="empty" style="padding:1rem;color:#aaa;font-size:13px">Sin tambores agregados</div></div>
+      <button onclick="exportarTamboresVenta()" style="width:100%;margin-top:10px;padding:10px;background:#fff;border:1.5px solid var(--bor);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">⬇ Excel de los tambores de esta venta</button>
       <div id="venta-resumen" style="display:none;background:linear-gradient(135deg,var(--neg),var(--neg2));border-radius:10px;padding:10px 14px;margin-top:10px;font-size:13px;color:var(--am);font-weight:700"></div>
     </div>
     <div class="card">
@@ -2436,6 +2437,18 @@ function renderTambores(){
   el.innerHTML=resumen+fechas.map(function(f){var list=porFecha[f];var kgDia=list.reduce(function(s,t){return s+(t.peso||0);},0);return'<div class="card" style="margin-bottom:.75rem"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid var(--aml)"><div style="font-size:12px;font-weight:700;color:var(--na);text-transform:uppercase">'+fmtF(f)+'</div><div style="font-size:12px;color:#888">'+list.length+' tambor'+(list.length!==1?'es':'')+(kgDia?' · '+Math.round(kgDia*10)/10+' kg':'')+'</div></div>'+list.map(function(t){var pe=puedeEditarRegistro(t);return'<div class="colm-item" style="padding:8px 0"><div style="width:42px;height:42px;border-radius:10px;background:var(--am);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0"><div style="font-size:9px;font-weight:700;color:var(--neg);text-transform:uppercase;line-height:1">Tamb.</div><div style="font-size:16px;font-weight:700;color:var(--neg);line-height:1">'+(t.numero||'?')+'</div></div><div class="colm-name"><div style="font-size:14px;font-weight:700">#'+(t.numero||'?')+' — <span style="font-weight:400;color:#888">'+t.codigo+'</span></div><div style="font-size:11px;color:#aaa">'+(t.operario||'')+(t.precinto?' · Precinto: '+t.precinto:'')+(t.peso?' · '+t.peso+' kg':'')+'</div></div>'+'<button class="btn-sm" onclick="editarTambor(\''+t.id+'\')" style="margin-right:4px">Editar</button>'+(pe?'<button class="btn-sm btn-danger" onclick="eliminarTambor(\''+t.id+'\')">✕</button>':'<span style="font-size:10px;color:#ccc">🔒</span>')+'</div>';}).join('')+'</div>';}).join('');
 }
 
+function descargarCsvTambores(lista,prefijo){
+  var cab='sep=;\r\nCódigo de Tambor;precinto;peso';
+  var filas=lista.map(function(t){return(t.codigo||'')+';'+(t.precinto||'')+';'+(t.peso!=null?t.peso:'');});
+  var blob=new Blob([cab+'\r\n'+filas.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  var url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=prefijo+'_'+hoy().replace(/-/g,'')+'.csv';a.click();URL.revokeObjectURL(url);
+}
+function exportarTamboresVenta(){
+  if(!ventaActual.length){miniToast('Agregá tambores a la venta primero');return;}
+  descargarCsvTambores(ventaActual,'Venta_Tambores');
+  miniToast('Descargados '+ventaActual.length+' tambores de la venta');
+}
 function exportarTambores(){
   var ts=getTemporadaActual();
   var enTemporada=tambores.filter(function(t){return t.fecha>=ts.start&&t.fecha<=ts.end;});
