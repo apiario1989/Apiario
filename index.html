@@ -1620,16 +1620,33 @@ function abrirEdicion(idStr){
 }
 function cancelarEdicion(){resetForm();}
 
+function planEliminar(ids){
+  var cambios={};
+  registros.filter(function(r){return ids.indexOf(r.id)>=0;}).forEach(function(d){
+    if(!esRegVinculado(d))return;
+    var idx=registros.indexOf(d),cid=parseInt(d.colId),prev=null,i,x;
+    for(i=idx+1;i<registros.length;i++){x=registros[i];if(parseInt(x.colId)===cid&&ids.indexOf(x.id)<0){prev=x;break;}}
+    var sh={cam:(prev?prev.camConAbejas||0:0)-(d.camConAbejas||0),vac:(prev?prev.camSinAbejas||0:0)-(d.camSinAbejas||0),nuc:(prev?prev.nucleosConteo||0:0)-(d.nucleosConteo||0)};
+    if(!sh.cam&&!sh.vac&&!sh.nuc)return;
+    for(i=0;i<idx;i++){x=registros[i];if(parseInt(x.colId)===cid&&ids.indexOf(x.id)<0){
+      var c=cambios[x.id]||Object.assign({},x);
+      c.camConAbejas=Math.max(0,(c.camConAbejas||0)+sh.cam);c.camSinAbejas=Math.max(0,(c.camSinAbejas||0)+sh.vac);c.nucleosConteo=Math.max(0,(c.nucleosConteo||0)+sh.nuc);
+      cambios[x.id]=c;}}
+  });
+  var resto=registros.filter(function(r){return ids.indexOf(r.id)<0;}).map(function(r){return cambios[r.id]||r;});
+  return{resto:resto,cambios:cambios};
+}
 function efectoEliminar(ids){
+  var plan=planEliminar(ids),resto=plan.resto;
   var cols={};registros.forEach(function(r){if(ids.indexOf(r.id)>=0)cols[parseInt(r.colId)]=r.colNombre||('Colmenar '+r.colId);});
-  var resto=registros.filter(function(r){return ids.indexOf(r.id)<0;});
   var filas=Object.keys(cols).map(function(cid){
     cid=parseInt(cid);
     var a=registros.find(function(r){return parseInt(r.colId)===cid;}),b=resto.find(function(r){return parseInt(r.colId)===cid;});
     var fa=a?(a.camConAbejas||0):0,fb=b?(b.camConAbejas||0):0;
     var na=a?(a.nucleosConteo||0):0,nb=b?(b.nucleosConteo||0):0;
+    var nCorr=Object.keys(plan.cambios).filter(function(k){return parseInt(plan.cambios[k].colId)===cid;}).length;
     var cambia=(fa!==fb)||(na!==nb);
-    return '<div style="text-align:left;font-size:12px;padding:5px 8px;margin-top:4px;border-radius:6px;background:'+(cambia?'#FFF3CD':'#f3f3f0')+'"><strong>'+cols[cid]+'</strong>: hoy '+fa+' cám.'+(na?' + '+na+' núcl.':'')+' → quedará <strong>'+fb+' cám.'+(nb?' + '+nb+' núcl.':'')+'</strong>'+(b?' (según la visita del '+fmtF(b.fecha)+')':' (sin registros)')+'</div>';
+    return '<div style="text-align:left;font-size:12px;padding:5px 8px;margin-top:4px;border-radius:6px;background:'+(cambia?'#FFF3CD':'#f3f3f0')+'"><strong>'+cols[cid]+'</strong>: hoy '+fa+' cám.'+(na?' + '+na+' núcl.':'')+' → quedará <strong>'+fb+' cám.'+(nb?' + '+nb+' núcl.':'')+'</strong>'+(b?' (según la visita del '+fmtF(b.fecha)+')':' (sin registros)')+(nCorr?'<br><span style="color:#92400e">↻ Se corregirán automáticamente '+nCorr+' visita'+(nCorr>1?'s':'')+' posterior'+(nCorr>1?'es':'')+' para que no se pierdan colmenas</span>':'')+'</div>';
   });
   return '<div style="margin-top:10px;font-size:12px;color:#555;font-weight:700">Control de colmenas tras eliminar:</div>'+filas.join('');
 }
@@ -1667,8 +1684,10 @@ function eliminarRegistro(idStr){
   document.getElementById('btn-cancel-del').onclick=function(){modal.remove();};
   document.getElementById('btn-confirm-del').onclick=function(){
     var ids=[idStr];if(par)ids.push(par.id);
+    var plan=planEliminar(ids);
+    Object.keys(plan.cambios).forEach(function(k){fbSet('registros',k,plan.cambios[k]);});
     ids.forEach(function(id){fbDel('registros',id);});
-    registros=registros.filter(function(r){return ids.indexOf(r.id)<0;});lsSave('registros',registros);
+    registros=plan.resto;lsSave('registros',registros);
     renderHist();miniToast(par?'Registro y su vinculado eliminados':'Registro eliminado');modal.remove();
   };
 }
