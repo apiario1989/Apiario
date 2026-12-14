@@ -2142,6 +2142,10 @@ function renderResumen(){
   var litrosPorCam=totIniCam>0?Math.round(totLitros/totIniCam*10)/10:0;
   var totIniActivas=totIniCam+totIniNuc,totFinActivas=totFinCam+totFinNuc;
   var alimPorTipoTotal=sumAlimentoPorTipo(seasRows);
+  var difCam=totFinCam-totIniCam,difNuc=totFinNuc-totIniNuc;
+  var ajusteKg=difCam*35+difNuc*20,promSimple=totIniCam>0?Math.round(totCosecha/totIniCam*10)/10:0,promAjust=totIniCam>0?Math.round((totCosecha+ajusteKg)/totIniCam*10)/10:0;
+  var sg=function(n){return(n>0?'+':'')+n;};
+  var promCard='<div class="kpi kpi-cosecha" style="grid-column:span 2"><div class="kpi-l" style="margin-bottom:6px">Promedio de miel por colmena</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><div class="kpi-n">'+(totIniCam>0?promSimple+' kg':'—')+'</div><div class="kpi-sub">Promedio simple<br>'+Math.round(totCosecha*10)/10+' kg ÷ '+totIniCam+' colmenas al inicio</div></div><div><div class="kpi-n">'+(totIniCam>0?promAjust+' kg':'—')+'</div><div class="kpi-sub">Promedio ajustado<br>('+Math.round(totCosecha*10)/10+' '+sg(ajusteKg)+' kg de inventario) ÷ '+totIniCam+'</div></div></div><div class="kpi-sub" style="margin-top:8px">Ajuste de inventario: cámaras '+sg(difCam)+' × 35 kg = '+sg(difCam*35)+' kg · núcleos '+sg(difNuc)+' × 20 kg = '+sg(difNuc*20)+' kg</div></div>';
   var alimTiposKeys=Object.keys(alimPorTipoTotal);
   var alimCardBody=alimTiposKeys.length?('<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px">'+alimTiposKeys.map(function(t){return'<span class="tag" style="background:#fff;border-color:#E6B800;font-weight:700">'+t+': '+Math.round(alimPorTipoTotal[t]*10)/10+' '+unidadAlimento(t)+'</span>';}).join('')+'</div>'):'<div style="font-size:12px;color:#888;margin-top:4px">Sin alimento registrado</div>';
   document.getElementById('temporada-stats').innerHTML=
@@ -2149,6 +2153,7 @@ function renderResumen(){
     '<div class="kpi kpi-fin"><div class="kpi-n">'+totFinActivas+'</div><div class="kpi-l">Colmenas activas fin</div><div class="kpi-sub">'+(totFinActivas>=totIniActivas?'↑':'↓')+' '+Math.abs(totFinActivas-totIniActivas)+' · 🐝 '+totFinCam+' cám. · núcl. '+totFinNuc+'</div></div>'+
     '<div class="kpi" style="background:'+(pctMort>=20?'linear-gradient(135deg,#fee2e2,#fca5a5)':pctMort>=10?'linear-gradient(135deg,#fff3cd,#fde68a)':'linear-gradient(135deg,#d4edda,#a7f3d0)')+';border:1.5px solid '+(pctMort>=20?'#f87171':pctMort>=10?'#fbbf24':'#34d399')+'"><div class="kpi-n" style="color:'+pctColor(pctMort)+'">'+pctMort+'%</div><div class="kpi-l">Mort. cámaras 🐝</div><div class="kpi-sub">'+totMuert+' muertas</div></div>'+
     '<div class="kpi" style="background:'+(pctMortNuc>=20?'linear-gradient(135deg,#fee2e2,#fca5a5)':pctMortNuc>=10?'linear-gradient(135deg,#fff3cd,#fde68a)':'linear-gradient(135deg,#d4edda,#a7f3d0)')+';border:1.5px solid '+(pctMortNuc>=20?'#f87171':pctMortNuc>=10?'#fbbf24':'#34d399')+'"><div class="kpi-n" style="color:'+pctColor(pctMortNuc)+'">'+pctMortNuc+'%</div><div class="kpi-l">Mort. núcleos 🔵</div><div class="kpi-sub">'+totMuertNuc+' muertos</div></div>'+
+    promCard+
     '<div class="kpi kpi-alim" style="grid-column:span 2"><div class="kpi-l">Total alimento</div>'+alimCardBody+'</div>'+
     '<div class="kpi kpi-cosecha" style="grid-column:span 2"><div class="kpi-n">'+totCosecha+' kg</div><div class="kpi-l">Cosecha total</div></div>';
   var causas=[{label:'Hambre',val:totMH,color:'#f59e0b'},{label:'Loque am.',val:totMLA,color:'#ef4444'},{label:'Zanganera',val:totMZ,color:'#f97316'},{label:'Pillaje',val:totMPi,color:'#8b5cf6'},{label:'No se sabe',val:totMNS,color:'#6b7280'}].filter(function(c){return c.val>0;});
