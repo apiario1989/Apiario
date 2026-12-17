@@ -2332,13 +2332,16 @@ function proximoNumeroTambor(){
 }
 
 function beepScan(){try{var ctx=new(window.AudioContext||window.webkitAudioContext)();var osc=ctx.createOscillator();var gain=ctx.createGain();osc.connect(gain);gain.connect(ctx.destination);osc.frequency.value=1200;osc.type='square';gain.gain.setValueAtTime(0.3,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.12);osc.start(ctx.currentTime);osc.stop(ctx.currentTime+0.12);}catch(e){}}
+function normCod(c){c=String(c==null?'':c).trim();return /^\d{13}$/.test(c)?c.slice(0,12):c;}
 function onCodigoDetectado(codigo){
-  if(!/^\d{13}$/.test(codigo)){miniToast('Código inválido — debe tener 13 dígitos (tiene '+codigo.length+')');return;}
+  codigo=String(codigo||'').trim();
+  if(!/^\d{12,13}$/.test(codigo)){miniToast('Código inválido — debe tener 13 dígitos (tiene '+codigo.length+')');return;}
+  codigo=normCod(codigo); // se descarta el último dígito (verificador) del código de barras
   beepScan();
   // Si estamos en modo venta, agregar al ventaActual
   if(window._scannerModo==='venta'){
     window._scannerModo=null;
-    var t=tambores.find(function(x){return x.codigo===codigo||String(x.numero)===codigo;});
+    var t=tambores.find(function(x){return normCod(x.codigo)===codigo||String(x.numero)===codigo;});
     if(!t){miniToast('Tambor no encontrado: '+codigo);return;}
     var vendidosIds=[];ventas.forEach(function(v){(v.tambores||[]).forEach(function(x){vendidosIds.push(x.id);});});
     if(vendidosIds.indexOf(t.id)>=0){miniToast('El tambor #'+t.numero+' ya fue vendido');return;}
@@ -2346,7 +2349,7 @@ function onCodigoDetectado(codigo){
     ventaActual.push(t);renderVentaActual();miniToast('Tambor #'+t.numero+' agregado');return;
   }
   var hoyStr=hoy();
-  var yaExiste=tambores.some(function(t){return t.codigo===codigo&&t.fecha===hoyStr;});
+  var yaExiste=tambores.some(function(t){return normCod(t.codigo)===codigo&&t.fecha===hoyStr;});
   if(yaExiste){miniToast('⚠ El tambor '+codigo+' ya fue escaneado hoy');return;}
   var numero=proximoNumeroTambor();
   var m=document.getElementById('modal-tambor');
@@ -2403,7 +2406,7 @@ function editarTambor(id){
   var modal=document.createElement('div');modal.id='ed-tamb-modal';modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';
   var inp='style="width:100%;font-size:15px;padding:10px;border:1.5px solid var(--bor);border-radius:9px;font-family:inherit;box-sizing:border-box"';
   modal.innerHTML='<div style="background:#fff;border-radius:16px;padding:1.2rem;width:92%;max-width:360px"><div style="font-size:16px;font-weight:700;margin-bottom:10px;text-align:center">✏️ Editar tambor #'+(t.numero||'?')+'</div>'
-   +'<label class="lbl">Peso (kg)</label><input type="number" id="ed-t-peso" step="0.1" min="0" value="'+(t.peso!=null?t.peso:'')+'" '+inp+'>'
+   +'<label class="lbl">Peso (kg)</label><input type="number" id="ed-t-peso" step="0.1" min="0" value="'+fmtPesoCsv(t.peso)+'" '+inp+'>'
    +'<label class="lbl" style="margin-top:8px;display:block">Nº de tambor</label><input type="text" id="ed-t-num" value="'+(t.numero!=null?t.numero:'')+'" '+inp+'>'
    +'<label class="lbl" style="margin-top:8px;display:block">Precinto</label><input type="text" id="ed-t-prec" value="'+(t.precinto||'')+'" '+inp+'>'
    +'<label class="lbl" style="margin-top:8px;display:block">Fecha</label><input type="date" id="ed-t-fecha" value="'+(t.fecha||'')+'" '+inp+'>'
@@ -2453,6 +2456,7 @@ function renderTambores(){
   el.innerHTML=resumen+fechas.map(function(f){var list=porFecha[f];var kgDia=list.reduce(function(s,t){return s+(t.peso||0);},0);return'<div class="card" style="margin-bottom:.75rem"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid var(--aml)"><div style="font-size:12px;font-weight:700;color:var(--na);text-transform:uppercase">'+fmtF(f)+'</div><div style="font-size:12px;color:#888">'+list.length+' tambor'+(list.length!==1?'es':'')+(kgDia?' · '+Math.round(kgDia*10)/10+' kg':'')+'</div></div>'+list.map(function(t){var pe=puedeEditarRegistro(t);return'<div class="colm-item" style="padding:8px 0"><div style="width:42px;height:42px;border-radius:10px;background:var(--am);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0"><div style="font-size:9px;font-weight:700;color:var(--neg);text-transform:uppercase;line-height:1">Tamb.</div><div style="font-size:16px;font-weight:700;color:var(--neg);line-height:1">'+(t.numero||'?')+'</div></div><div class="colm-name"><div style="font-size:14px;font-weight:700">#'+(t.numero||'?')+' — <span style="font-weight:400;color:#888">'+t.codigo+'</span></div><div style="font-size:11px;color:#aaa">'+(t.operario||'')+(t.precinto?' · Precinto: '+t.precinto:'')+(t.peso?' · '+t.peso+' kg':'')+'</div></div>'+'<button class="btn-sm" onclick="editarTambor(\''+t.id+'\')" style="margin-right:4px">Editar</button>'+(pe?'<button class="btn-sm btn-danger" onclick="eliminarTambor(\''+t.id+'\')">✕</button>':'<span style="font-size:10px;color:#ccc">🔒</span>')+'</div>';}).join('')+'</div>';}).join('');
 }
 
+function fmtPesoCsv(p){if(p===null||p===undefined||p==='')return '';var n=parseFloat(p);if(isNaN(n))return '';return String(Math.round(n*100)/100).replace('.',',');}
 function ordenTambor(a,b){
   var na=parseInt(a.numero),nb=parseInt(b.numero);
   if(!isNaN(na)&&!isNaN(nb)&&na!==nb)return na-nb;
@@ -2464,7 +2468,7 @@ function ordenTambor(a,b){
 function descargarCsvTambores(lista,prefijo){
   lista=lista.slice().sort(ordenTambor);
   var cab='sep=;\r\nCódigo de Tambor;precinto;peso';
-  var filas=lista.map(function(t){return(t.codigo||'')+';'+(t.precinto||'')+';'+(t.peso!=null?t.peso:'');});
+  var filas=lista.map(function(t){returnnormCod(t.codigo)+';'+(t.precinto||'')+';'+fmtPesoCsv(t.peso);});
   var blob=new Blob([cab+'\r\n'+filas.join('\r\n')],{type:'text/csv;charset=utf-8'});
   var url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download=prefijo+'_'+hoy().replace(/-/g,'')+'.csv';a.click();URL.revokeObjectURL(url);
@@ -2494,7 +2498,7 @@ function exportarTambores(){
   if(!enTemporada.length){miniToast('No hay tambores en esta temporada');return;}
   // Formato exacto de la plantilla: Código de Tambor;precinto;peso
   var cab='sep=;\r\nCódigo de Tambor;precinto;peso';
-  var filas=enTemporada.map(function(t){return(t.codigo||'')+';'+(t.precinto||'')+';'+(t.peso!=null?t.peso:'');});
+  var filas=enTemporada.map(function(t){returnnormCod(t.codigo)+';'+(t.precinto||'')+';'+fmtPesoCsv(t.peso);});
   var csv=cab+'\r\n'+filas.join('\r\n');
   var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
   var url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -2563,7 +2567,7 @@ function agregarTamborAVenta(){
   var input=document.getElementById('venta-tambor-input');
   var val=(input.value||'').trim();if(!val){return;}
   // Buscar por numero o codigo
-  var t=tambores.find(function(x){return String(x.numero)===val||x.codigo===val;});
+  var t=tambores.find(function(x){return String(x.numero)===val||normCod(x.codigo)===normCod(val);});
   if(!t){miniToast('Tambor "'+val+'" no encontrado');return;}
   // Verificar que no esté ya vendido
   var vendidosIds=[];ventas.forEach(function(v){(v.tambores||[]).forEach(function(x){vendidosIds.push(x.id);});});
