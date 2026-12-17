@@ -2469,6 +2469,20 @@ function descargarCsvTambores(lista,prefijo){
   var url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download=prefijo+'_'+hoy().replace(/-/g,'')+'.csv';a.click();URL.revokeObjectURL(url);
 }
+function tamboresDeVenta(v){return(v.tambores||[]).map(function(x){var t=tambores.find(function(y){return y.id===x.id;});return t||x;});}
+function exportarVenta(id){
+  var v=ventas.find(function(x){return x.id===id;});if(!v)return;
+  var lista=tamboresDeVenta(v);if(!lista.length){miniToast('Esta venta no tiene tambores');return;}
+  var nom=String(v.compradorNombre||'venta').replace(/[^A-Za-z0-9]+/g,'_').slice(0,30);
+  descargarCsvTambores(lista,'Venta_'+nom+'_'+String(v.fecha||'').replace(/-/g,''));
+  miniToast('Descargados '+lista.length+' tambores');
+}
+function exportarTamboresVendidos(){
+  var lista=[];ventas.forEach(function(v){tamboresDeVenta(v).forEach(function(t){lista.push(t);});});
+  if(!lista.length){miniToast('No hay tambores vendidos');return;}
+  descargarCsvTambores(lista,'Tambores_Vendidos');
+  miniToast('Descargados '+lista.length+' tambores vendidos');
+}
 function exportarTamboresVenta(){
   if(!ventaActual.length){miniToast('Agregá tambores a la venta primero');return;}
   descargarCsvTambores(ventaActual,'Venta_Tambores');
@@ -2530,7 +2544,7 @@ function renderVentas(){
   var dEl=document.getElementById('ventas-deposito');
   if(dEl)dEl.innerHTML=enDeposito.length===0?'<div class="card"><div class="empty">Depósito vacío — todos los tambores están vendidos</div></div>':'<div class="card">'+enDeposito.map(function(t){return'<div class="colm-item"><div style="width:38px;height:38px;border-radius:9px;background:var(--am);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0"><div style="font-size:9px;font-weight:700;color:var(--neg);line-height:1">Tamb.</div><div style="font-size:15px;font-weight:700;color:var(--neg);line-height:1">'+(t.numero||'?')+'</div></div><div class="colm-name"><div style="font-size:14px;font-weight:700">#'+(t.numero||'?')+' <span style="font-weight:400;color:#888;font-size:12px">'+t.codigo+'</span></div><div style="font-size:11px;color:#aaa">'+fmtF(t.fecha)+(t.peso?' · '+t.peso+' kg':' · <span style="color:#c0392b;font-weight:700">sin kg</span>')+'</div></div><button class="btn-sm" onclick="editarTambor(\''+t.id+'\')">Editar</button></div>';}).join('')+'</div>';
   var lEl=document.getElementById('ventas-lista');
-  if(lEl)lEl.innerHTML=ventas.length===0?'<div class="card"><div class="empty">Sin ventas registradas</div></div>':ventas.map(function(v){var nTamb=(v.tambores||[]).length;return'<div class="card" style="margin-bottom:.75rem"><div class="hist-head"><div><div class="hist-title">'+v.compradorNombre+' <span style="font-weight:400;font-size:12px;color:#888">— '+fmtF(v.fecha)+'</span></div><div class="hist-sub">'+(v.operario||'')+' · '+nTamb+' tambor'+(nTamb!==1?'es':'')+' · '+(v.totalKg?v.totalKg+' kg':'')+(v.precioKg?' · $'+v.precioKg+'/kg':'')+'</div>'+(v.compradorCuit?'<div style="font-size:11px;color:#aaa">CUIT: '+v.compradorCuit+'</div>':'')+' </div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">'+(v.totalPesos?'<span style="font-size:15px;font-weight:700;color:#1a5c2a">$'+Math.round(v.totalPesos).toLocaleString('es-AR')+'</span>':'')+'<button class="btn-sm btn-danger" onclick="eliminarVenta(\''+v.id+'\')">Eliminar</button></div></div><div class="tags" style="margin-top:8px">'+(v.tambores||[]).map(function(t){return'<span class="tag">#'+(t.numero||'?')+' '+t.codigo+(t.peso?' · '+t.peso+'kg':'')+'</span>';}).join('')+'</div></div>';}).join('');
+  if(lEl)lEl.innerHTML=ventas.length===0?'<div class="card"><div class="empty">Sin ventas registradas</div></div>':'<button class="btn-export" onclick="exportarTamboresVendidos()" style="margin-bottom:.75rem">⬇ Excel de todos los tambores vendidos</button>'+ventas.map(function(v){var nTamb=(v.tambores||[]).length;return'<div class="card" style="margin-bottom:.75rem"><div class="hist-head"><div><div class="hist-title">'+v.compradorNombre+' <span style="font-weight:400;font-size:12px;color:#888">— '+fmtF(v.fecha)+'</span></div><div class="hist-sub">'+(v.operario||'')+' · '+nTamb+' tambor'+(nTamb!==1?'es':'')+' · '+(v.totalKg?v.totalKg+' kg':'')+(v.precioKg?' · $'+v.precioKg+'/kg':'')+'</div>'+(v.compradorCuit?'<div style="font-size:11px;color:#aaa">CUIT: '+v.compradorCuit+'</div>':'')+' </div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">'+(v.totalPesos?'<span style="font-size:15px;font-weight:700;color:#1a5c2a">$'+Math.round(v.totalPesos).toLocaleString('es-AR')+'</span>':'')+'<button class="btn-sm" onclick="exportarVenta(\''+v.id+'\')">⬇ Excel</button><button class="btn-sm btn-danger" onclick="eliminarVenta(\''+v.id+'\')">Eliminar</button></div></div><div class="tags" style="margin-top:8px">'+(v.tambores||[]).map(function(t){return'<span class="tag">#'+(t.numero||'?')+' '+t.codigo+(t.peso?' · '+t.peso+'kg':'')+'</span>';}).join('')+'</div></div>';}).join('');
 }
 
 function abrirNuevaVenta(){
